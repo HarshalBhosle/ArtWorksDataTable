@@ -9,30 +9,39 @@ export default function ArtworkTable() {
     const [artworks, setArtworks] = useState<Artwork[]>([]);
     const [totalRecords, setTotalRecords] = useState(0);
     const [loading, setLoading] = useState(false);
-    const [page, setPage] = useState(1);
-    const [selectedRows, setSelectedRows] = useState<Artwork[]>([]);
-
+    
+    // Switch to 'first' for better PrimeReact sync
+    const [first, setFirst] = useState(0); 
     const rowsPerPage = 12;
 
-    const loadData = async (pageNumber: number) => {
-        setLoading(true);
-        try {
-            const res = await fetchArtworks(pageNumber);
-            setArtworks(res.data);
-            setTotalRecords(res.pagination.total);
-        } catch (err) {
-            console.error("Fetch error:", err);
-        } finally {
-            setLoading(false);
-        }
-    };
+    const [selectedRows, setSelectedRows] = useState<Artwork[]>([]);
 
+    /**
+     * Logic: 
+     * 1. Calculate the page number from the 'first' index.
+     * 2. Fetch data whenever 'first' changes.
+     */
     useEffect(() => {
-        loadData(page);
-    }, [page]);
+        const loadData = async () => {
+            const pageNumber = Math.floor(first / rowsPerPage) + 1;
+            setLoading(true);
+            try {
+                const res = await fetchArtworks(pageNumber);
+                setArtworks(res.data);
+                setTotalRecords(res.pagination.total);
+            } catch (err) {
+                console.error("Fetch error:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        loadData();
+    }, [first]); // Triggers fetch on page change
 
     const onPage = (event: DataTableStateEvent) => {
-        setPage((event.page ?? 0) + 1);
+        // This updates the internal index, causing the useEffect to run
+        setFirst(event.first);
     };
 
     return (
@@ -42,28 +51,31 @@ export default function ArtworkTable() {
                     value={artworks}
                     lazy
                     paginator
-                    first={(page - 1) * rowsPerPage}
+                    // Crucial: Bind 'first' so the UI highlights the correct page number
+                    first={first} 
                     rows={rowsPerPage}
                     totalRecords={totalRecords}
                     onPage={onPage}
                     loading={loading}
                     
-                    // Persistent Selection
+                    // Persistent Selection logic
                     selectionMode="multiple"
                     selection={selectedRows}
                     onSelectionChange={(e) => setSelectedRows(e.value as Artwork[])}
                     dataKey="id"
                     
-                    // Grid Styling
+                    // Styling
                     showGridlines
                     stripedRows
                     responsiveLayout="scroll"
                     className="p-datatable-sm custom-dark-table"
                     tableStyle={{ minWidth: '70rem' }}
                     paginatorClassName="bg-[#1e293b] border-t border-gray-700"
+                    currentPageReportTemplate="Showing {first} to {last} of {totalRecords}"
+                    paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport"
                 >
                     <Column selectionMode="multiple" headerStyle={{ width: '3rem' }} />
-                    <Column field="title" header="Title" sortable />
+                    <Column field="title" header="Title" />
                     <Column field="place_of_origin" header="Place of Origin" />
                     <Column field="artist_display" header="Artist" />
                     <Column 
@@ -76,12 +88,12 @@ export default function ArtworkTable() {
                 </DataTable>
             </Card>
 
-            {/* Selection Info Box */}
+            {/* Selection UI */}
             <div className="p-4 bg-slate-800 border border-slate-700 rounded-xl shadow-inner">
                 <div className="flex items-center justify-between">
                     <div>
-                        <h3 className="text-slate-200 font-semibold text-lg">Selection Persistence Tracker</h3>
-                        <p className="text-slate-400 text-sm">Rows remain selected across server-side pages.</p>
+                        <h3 className="text-slate-200 font-semibold text-lg">Selection Tracker</h3>
+                        <p className="text-slate-400 text-sm">Persistence is active across all pages.</p>
                     </div>
                     <div className="bg-blue-600 px-4 py-2 rounded-lg text-white font-bold">
                         {selectedRows.length} Selected
